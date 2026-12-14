@@ -2,5 +2,5 @@
 /mosquitto/config/password_file
 /.env
 /data
-.scratches
+.scratch
 .zed/
