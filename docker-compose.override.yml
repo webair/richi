@@ -1,0 +1,29 @@
+services:
+  reverse-proxy:
+    ports: !override
+      - 8080:8080
+  nuki-simulator:
+    image: eclipse-mosquitto:2.0.22-openssl
+    networks:
+      - richi-network
+    environment:
+      MQTT_ARGS: -h mqtt-broker -u ${RICHI_MQTT_USERNAME:?} -P ${RICHI_MQTT_PASSWORD:?}
+    command:
+      - sh
+      - -c
+      - |
+        mosquitto_sub $$MQTT_ARGS -v -t 'nuki/+/lockAction' | while read -r topic action; do
+          id=$${topic#nuki/}; id=$${id%%/*}
+          echo "Lock $$id received lockAction $$action"
+          mosquitto_pub $$MQTT_ARGS -r -t "nuki/$$id/state" -m 3
+          mosquitto_pub $$MQTT_ARGS -t "nuki/$$id/lockActionEvent" -m "$$action,0,0,0,0"
+        done
+    depends_on:
+      - mqtt-broker
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+  app:
+    build: ./app

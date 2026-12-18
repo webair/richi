@@ -1,4 +1,0 @@
-{$URL} {
-    reverse_proxy /api/* {$WEB_SERVICE_URL}
-    reverse_proxy {$WEB_CLIENT_URL}
-}

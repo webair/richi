@@ -1,6 +1,4 @@
-# mosquitto container
-/mosquitto/config/password_file
-/.env
 /data
 .scratch
 .zed/
+/.setup-production.*

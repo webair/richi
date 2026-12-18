@@ -2,40 +2,34 @@
 
 Hokuspokus simsalabich, Schloss vom richi, öffne dich!
 
-## Setup Development Environment
-
-Copy the example environment file
+## Initialization
+Load the variables from `.env` automatically with [direnv](https://direnv.net):
 ```sh
-cp .env.example .env
-```
-Open the newly created .env file in a text editor and fill in the required values.
-
-## Run Dev environment
-```sh
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --remove-orphans
+direnv allow
 ```
 
-## Build and publish docker images to hub.docker.com
+## Run Local Environment
 ```sh
-./ci/publish.sh
+docker compose up -d --build
 ```
 
-## Setup Production Environment
+The app runs on http://localhost:8080.
 
-- Make sure to copy the docker-compose.yml file to the production server
-- Copy .env.example file to .env and fill in the required values
-- Create the used data folders next to the docker-compose.yml file
+`docker-compose.override.yml` adds local-only services, such as a simulated Nuki lock that logs received lock actions:
 ```sh
-mkdir -p data/caddy_data data/logs
+docker compose logs -f nuki-simulator
 ```
 
+## Set Up Production Environment
+```sh
+./scripts/setup-production.sh <user>@<host> <deploy-dir>
+```
 
 ## Deploy to Production Environment
-```sh
-./ci/deploy.sh
-```
+Push to `main`, see `.github/workflows`.
 
-### TCP Proxy on Raspberry Pi
+## MQTT Proxy on Raspberry Pi
+The Nuki lock only speaks plain MQTT, so the Pi forwards it as MQTT over WebSockets through Caddy:
 ```sh
-socat TCP4-LISTEN:1883 TCP-CONNECT:<url>:1883
+websocat --binary --protocol mqtt tcp-l:0.0.0.0:1883 wss://<host>/mqtt
 ```

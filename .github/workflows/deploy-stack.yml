@@ -1,0 +1,29 @@
+name: Deploy Stack
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - docker-compose.yml
+      - .github/workflows/deploy-stack.yml
+
+concurrency: deploy-stack
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Update compose file and restart all containers
+        run: |
+          scp -o StrictHostKeyChecking=accept-new docker-compose.yml "${{ vars.DEPLOY_SSH_USER }}@${{ vars.DEPLOY_SSH_HOST }}:${{ vars.DEPLOY_DIR }}/"
+          ssh "${{ vars.DEPLOY_SSH_USER }}@${{ vars.DEPLOY_SSH_HOST }}" "\
+            cd ${{ vars.DEPLOY_DIR }} && \
+            exec 9>.deploy.lock && flock 9 && \
+            docker compose pull && \
+            docker compose down --remove-orphans && \
+            docker compose up -d && \
+            docker image prune -f"

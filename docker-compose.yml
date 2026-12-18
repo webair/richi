@@ -1,14 +1,13 @@
+name: richi
+
 services:
-  revers-proxy:
-    image: webair/richi-remote-lock-reverse-proxy:latest
-    container_name: richi-reverse-proxy
+  reverse-proxy:
+    image: caddy:2.10.0
     networks:
       - richi-network
-    environment:
-      WEB_SERVICE_URL: web-service:3000
-      WEB_CLIENT_URL: web-client:80
-      URL: ${URL}
-    user: "${UID}:${GID}"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
     volumes:
       - ./data/caddy_data:/data
     ports:
@@ -16,36 +15,44 @@ services:
       - 443:443
     restart: unless-stopped
   mqtt-broker:
-    image: webair/richi-remote-lock-mqtt-broker:latest
-    container_name: richi-mqtt-broker
+    image: eclipse-mosquitto:2.0.22-openssl
     networks:
       - richi-network
-    environment:
-      MQTT_BROKER_USERNAME: ${MQTT_BROKER_USERNAME}
-      MQTT_BROKER_PASSWORD: ${MQTT_BROKER_PASSWORD}
+    configs:
+      - source: mosquitto-conf
+        target: /mosquitto/config/mosquitto.conf
+      - source: mosquitto-users
+        target: /mosquitto/config/users
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -o errexit
+        install -m 0600 /mosquitto/config/users /mosquitto/password_file
+        mosquitto_passwd -U /mosquitto/password_file
+        chown mosquitto:mosquitto /mosquitto/password_file
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
     ports:
-      - "1883:1883"
+      - "127.0.0.1:1883:1883"
     restart: unless-stopped
-  web-service:
-    image: webair/richi-remote-lock-web-service:latest
-    container_name: richi-web-service
+  api:
+    image: ghcr.io/webair/richi/api:${RICHI_API_VERSION:-latest}
     networks:
       - richi-network
     environment:
-      JWKS_URL: ${JWKS_URL}
-      MQTT_BROKER_HOST: mqtt-broker
-      MQTT_BROKER_USERNAME: ${MQTT_BROKER_USERNAME}
-      MQTT_BROKER_PASSWORD: ${MQTT_BROKER_PASSWORD}
-      NUKI_LOCK_IDS: ${NUKI_LOCK_IDS}
-      URL: ${URL}
+      RICHI_JWKS_URL: ${RICHI_JWKS_URL:?}
+      RICHI_MQTT_HOST: mqtt-broker
+      RICHI_MQTT_USERNAME: ${RICHI_MQTT_USERNAME:?}
+      RICHI_MQTT_PASSWORD: ${RICHI_MQTT_PASSWORD:?}
+      RICHI_NUKI_LOCK_IDS: ${RICHI_NUKI_LOCK_IDS:?}
+      RICHI_APP_URL: ${RICHI_APP_URL:?}
+      RICHI_API_URL: ${RICHI_API_URL:?}
       TZ: Europe/Zurich
-    user: "${UID}:${GID}"
     volumes:
       - ./data/logs:/app/logs
     restart: unless-stopped
-  web-client:
-    image: webair/richi-remote-lock-web-client:latest
-    container_name: richi-web-client
+  app:
+    image: ghcr.io/webair/richi/app:${RICHI_APP_VERSION:-latest}
     networks:
       - richi-network
     restart: unless-stopped
@@ -53,3 +60,21 @@ services:
 networks:
   richi-network:
     driver: bridge
+
+configs:
+  caddyfile:
+    content: |
+      ${RICHI_APP_URL:?} {
+          reverse_proxy /mqtt mqtt-broker:9001
+          reverse_proxy /api/* api:3000
+          reverse_proxy app:80
+      }
+  mosquitto-conf:
+    content: |
+      allow_anonymous false
+      password_file /mosquitto/password_file
+      listener 1883
+      listener 9001
+      protocol websockets
+  mosquitto-users:
+    content: ${RICHI_MQTT_USERNAME:?}:${RICHI_MQTT_PASSWORD:?}

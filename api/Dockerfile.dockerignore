@@ -1,0 +1,5 @@
+*
+!rust-toolchain.toml
+!api/Cargo.toml
+!api/Cargo.lock
+!api/src
