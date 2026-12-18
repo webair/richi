@@ -2,7 +2,7 @@ name: Deploy Stack
 on:
   push:
     branches:
-      - "**"
+      - main
     paths:
       - docker-compose.yml
       - .github/workflows/deploy-stack.yml
